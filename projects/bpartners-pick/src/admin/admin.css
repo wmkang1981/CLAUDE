@@ -184,3 +184,13 @@ textarea { height: auto; padding: 10px 12px; resize: vertical; line-height: 1.5;
   background: #111827; color: #fff; font-weight: 700; text-decoration: none; cursor: grab;
 }
 kbd { display: inline-block; padding: 0 6px; border: 1px solid #cbd5e1; border-bottom-width: 2px; border-radius: 5px; background: #fff; font: 12px/1.6 system-ui, sans-serif; }
+
+/* 링크 점검 표시 */
+.lk { font-weight: 700; white-space: nowrap; }
+.lk.ok { color: var(--a-ok); }
+.lk.warn { color: var(--a-warn); }
+.lk.bad { color: var(--a-danger); }
+.lk.none { color: var(--a-muted); font-weight: 500; }
+.lk-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; font-size: 13px; }
+.lk-sum.has-problem { background: #fff7ed; border-color: #fed7aa; }
+.lk-how { flex-basis: 100%; color: var(--a-muted); font-size: 12px; }

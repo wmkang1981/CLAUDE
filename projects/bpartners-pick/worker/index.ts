@@ -128,6 +128,9 @@ async function handleAdmin(req: Request, env: Env, path: string): Promise<Respon
         .bind(p.num, p.title, p.category, p.link, p.store, p.image_id, p.crop, p.hidden, p.soldout, Date.now(), id)
         .run();
       if (old.image_id && old.image_id !== p.image_id) await deleteImage(env, old.image_id);
+      // 구매 링크를 바꾸면 예전 점검 결과는 맞지 않으니 "점검 안 함"으로 되돌려요
+      if (old.link !== p.link)
+        await env.DB.prepare("UPDATE products SET link_status = '', link_checked_at = NULL, link_note = '' WHERE id = ?").bind(id).run();
       const row = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(id).first<ProductRow>();
       return json({ product: toProduct(row!, true) });
     }

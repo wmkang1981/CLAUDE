@@ -22,6 +22,31 @@ type Props = {
   onToggleHidden: (p: Product) => void;
 };
 
+const LINK_STATUS: Record<string, { icon: string; label: string; cls: string }> = {
+  ok: { icon: '✅', label: '판매중', cls: 'ok' },
+  soldout: { icon: '⚠️', label: '품절', cls: 'warn' },
+  dead: { icon: '❌', label: '링크 오류', cls: 'bad' },
+  unknown: { icon: '❔', label: '확인 못함', cls: 'none' },
+};
+
+const shortDate = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+};
+
+/** 링크 점검 결과 표시 (마우스를 올리면 메모가 보여요) */
+function LinkBadge({ p }: { p: Product }) {
+  const s = p.link ? LINK_STATUS[p.link_status ?? ''] : undefined;
+  if (!s) return <span className="lk none" title="아직 점검하지 않았어요">· 링크 점검 전</span>;
+  return (
+    <span className={`lk ${s.cls}`} title={p.link_note || undefined}>
+      {s.icon} {s.label}
+      {p.link_checked_at ? ` · ${shortDate(p.link_checked_at)} 확인` : ''}
+      {p.link_note ? ' 💬' : ''}
+    </span>
+  );
+}
+
 function Row({ p, cat, onEdit, onToggleHidden }: { p: Product; cat?: Category; onEdit: () => void; onToggleHidden: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: p.id });
   const src = imageSrc(p);
@@ -51,6 +76,7 @@ function Row({ p, cat, onEdit, onToggleHidden }: { p: Product; cat?: Category; o
             {p.soldout && <span className="pl-flag">품절</span>}
             {!p.link && <span className="pl-flag">링크 없음</span>}
             <span>👆 클릭 {p.clicks ?? 0}</span>
+            <LinkBadge p={p} />
           </span>
         </span>
       </button>
@@ -58,6 +84,24 @@ function Row({ p, cat, onEdit, onToggleHidden }: { p: Product; cat?: Category; o
         {p.hidden ? '숨김' : '보임'}
       </button>
     </li>
+  );
+}
+
+/** 목록 위: 링크 점검 요약 */
+function LinkSummary({ products }: { products: Product[] }) {
+  const count = (s: string) => products.filter((p) => (p.link_status ?? '') === s).length;
+  const last = Math.max(0, ...products.map((p) => p.link_checked_at ?? 0));
+  const problems = count('soldout') + count('dead');
+  return (
+    <div className={`lk-sum${problems ? ' has-problem' : ''}`}>
+      <b>🔗 링크 점검</b>
+      {last ? <span>마지막 확인 {new Date(last).toLocaleDateString('ko-KR')}</span> : <span>아직 점검 기록이 없어요</span>}
+      <span className="lk ok">✅ 판매중 {count('ok')}</span>
+      <span className="lk warn">⚠️ 품절 {count('soldout')}</span>
+      <span className="lk bad">❌ 링크 오류 {count('dead')}</span>
+      <span className="lk none">❔ 확인 못함·점검 전 {count('unknown') + count('')}</span>
+      <span className="lk-how">점검이 필요하면 Claude에게 "링크 점검해줘"라고 말해주세요.</span>
+    </div>
   );
 }
 
@@ -98,6 +142,8 @@ export function ProductList({ products, categories, onEdit, onNew, onReorder, on
         <strong>＋ 새 상품 추가</strong>
         <span>눌러서 시작하거나, 상품 사진을 여기로 끌어다 놓으세요</span>
       </button>
+
+      <LinkSummary products={products} />
 
       <p className="pl-tip">
         총 {products.length}개 · 왼쪽 <b>☰</b>를 잡고 끌면 순서가 바뀌어요 (위에 있을수록 먼저 보여요)

@@ -15,6 +15,10 @@ export type Product = {
   soldout: boolean;
   sort: number;
   clicks?: number;
+  /** 링크 점검 결과 (관리자만): ok 판매중 · soldout 품절 · dead 링크 오류 · unknown 확인 못함 · '' 점검 안 함 */
+  link_status?: string;
+  link_checked_at?: number | null;
+  link_note?: string;
   /** 관리자 화면에서 아직 저장 안 한 사진 미리보기 주소 */
   localImage?: string;
 };

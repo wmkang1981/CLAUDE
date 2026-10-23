@@ -48,13 +48,25 @@ export function ensureSchema(db: D1Database): Promise<void> {
           sort INTEGER NOT NULL DEFAULT 0
         )`),
       ])
-      .then(() => undefined)
+      .then(() => addLinkCheckColumns(db))
       .catch((e) => {
         schemaReady = null;
         throw e;
       });
   }
   return schemaReady;
+}
+
+/** 링크 점검 결과 칸 (예전에 만든 DB에도 없으면 추가해요) */
+async function addLinkCheckColumns(db: D1Database): Promise<void> {
+  const { results } = await db.prepare('PRAGMA table_info(products)').all<{ name: string }>();
+  const have = new Set(results.map((c) => c.name));
+  const add = [
+    ['link_status', "TEXT NOT NULL DEFAULT ''"], // ok | soldout | dead | unknown | '' (점검 안 함)
+    ['link_checked_at', 'INTEGER'],
+    ['link_note', "TEXT NOT NULL DEFAULT ''"],
+  ].filter(([name]) => !have.has(name));
+  for (const [name, type] of add) await db.prepare(`ALTER TABLE products ADD COLUMN ${name} ${type}`).run();
 }
 
 export async function readSettings(db: D1Database): Promise<SettingsRow> {
@@ -84,6 +96,9 @@ export type ProductRow = {
   soldout: number;
   sort: number;
   clicks: number;
+  link_status?: string;
+  link_checked_at?: number | null;
+  link_note?: string;
 };
 
 export function toProduct(r: ProductRow, withStats: boolean) {
@@ -99,7 +114,15 @@ export function toProduct(r: ProductRow, withStats: boolean) {
     hidden: !!r.hidden,
     soldout: !!r.soldout,
     sort: r.sort,
-    ...(withStats ? { clicks: r.clicks } : {}),
+    // 클릭 수·링크 점검 결과는 관리자에게만 보여요
+    ...(withStats
+      ? {
+          clicks: r.clicks,
+          link_status: r.link_status ?? '',
+          link_checked_at: r.link_checked_at ?? null,
+          link_note: r.link_note ?? '',
+        }
+      : {}),
   };
 }
 

@@ -39,6 +39,11 @@ export const adminApi = {
   update: (id: string, p: ProductPayload) =>
     api<{ product: Product }>(`/api/admin/products/${id}`, { method: 'PUT', body: JSON.stringify(p) }),
   remove: (id: string) => api(`/api/admin/products/${id}`, { method: 'DELETE' }),
+  linkCheck: (id: string, status: string, note: string, syncSoldout: boolean) =>
+    api<{ product: Product }>(`/api/admin/products/${id}/link-check`, {
+      method: 'POST',
+      body: JSON.stringify({ status, note, syncSoldout }),
+    }),
   reorder: (ids: string[]) => api('/api/admin/reorder', { method: 'POST', body: JSON.stringify({ ids }) }),
   saveSettings: (s: Settings) =>
     api<{ settings: Settings }>('/api/admin/settings', { method: 'PUT', body: JSON.stringify(s) }),

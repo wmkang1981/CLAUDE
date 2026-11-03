@@ -20,6 +20,7 @@ type Props = {
   onNew: (image?: File) => void;
   onReorder: (next: Product[]) => void;
   onToggleHidden: (p: Product) => void;
+  onStartCheck: () => void;
 };
 
 const LINK_STATUS: Record<string, { icon: string; label: string; cls: string }> = {
@@ -88,7 +89,7 @@ function Row({ p, cat, onEdit, onToggleHidden }: { p: Product; cat?: Category; o
 }
 
 /** 목록 위: 링크 점검 요약 */
-function LinkSummary({ products }: { products: Product[] }) {
+function LinkSummary({ products, onStartCheck }: { products: Product[]; onStartCheck: () => void }) {
   const count = (s: string) => products.filter((p) => (p.link_status ?? '') === s).length;
   const last = Math.max(0, ...products.map((p) => p.link_checked_at ?? 0));
   const problems = count('soldout') + count('dead');
@@ -100,12 +101,17 @@ function LinkSummary({ products }: { products: Product[] }) {
       <span className="lk warn">⚠️ 품절 {count('soldout')}</span>
       <span className="lk bad">❌ 링크 오류 {count('dead')}</span>
       <span className="lk none">❔ 확인 못함·점검 전 {count('unknown') + count('')}</span>
-      <span className="lk-how">점검이 필요하면 Claude에게 "링크 점검해줘"라고 말해주세요.</span>
+      <span className="lk-how">
+        <button type="button" className="btn small primary" onClick={onStartCheck}>
+          🔍 점검 모드 시작
+        </button>{' '}
+        쇼핑몰 페이지를 하나씩 열어 보고, 결과 버튼만 누르면 돼요.
+      </span>
     </div>
   );
 }
 
-export function ProductList({ products, categories, onEdit, onNew, onReorder, onToggleHidden }: Props) {
+export function ProductList({ products, categories, onEdit, onNew, onReorder, onToggleHidden, onStartCheck }: Props) {
   const [over, setOver] = useState(false);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -143,7 +149,7 @@ export function ProductList({ products, categories, onEdit, onNew, onReorder, on
         <span>눌러서 시작하거나, 상품 사진을 여기로 끌어다 놓으세요</span>
       </button>
 
-      <LinkSummary products={products} />
+      <LinkSummary products={products} onStartCheck={onStartCheck} />
 
       <p className="pl-tip">
         총 {products.length}개 · 왼쪽 <b>☰</b>를 잡고 끌면 순서가 바뀌어요 (위에 있을수록 먼저 보여요)

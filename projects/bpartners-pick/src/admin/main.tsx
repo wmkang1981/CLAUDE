@@ -5,6 +5,7 @@ import type { Category, Product, Settings } from '../shared/types';
 import { ApiError, adminApi } from './api';
 import { Editor, type Draft } from './Editor';
 import { ProductList } from './ProductList';
+import { CheckMode } from './CheckMode';
 import { SettingsPanel } from './SettingsPanel';
 import { CategoryPanel } from './CategoryPanel';
 import { prepareImage } from './imageUtils';
@@ -241,6 +242,8 @@ function Dashboard({ onLoggedOut }: { onLoggedOut: () => void }) {
     }
   };
 
+  const [checking, setChecking] = useState(false);
+
   const toggleHidden = async (p: Product) => {
     if (!products) return;
     try {
@@ -376,6 +379,13 @@ function Dashboard({ onLoggedOut }: { onLoggedOut: () => void }) {
             />
           ) : tab === 'settings' ? (
             <SettingsPanel settings={settings} onChange={setSettings} onSave={saveSettings} saving={savingSettings} dirty={settingsDirty} />
+          ) : checking ? (
+            <CheckMode
+              products={products}
+              onUpdated={(p) => setProducts((list) => (list ?? []).map((x) => (x.id === p.id ? p : x)))}
+              onExit={() => setChecking(false)}
+              onError={handleError}
+            />
           ) : draft ? (
             <Editor
               key={draft.id}
@@ -390,7 +400,7 @@ function Dashboard({ onLoggedOut }: { onLoggedOut: () => void }) {
               notify={notify}
             />
           ) : (
-            <ProductList products={products} categories={savedCategories} onEdit={editProduct} onNew={startNew} onReorder={reorder} onToggleHidden={toggleHidden} />
+            <ProductList products={products} categories={savedCategories} onEdit={editProduct} onNew={startNew} onReorder={reorder} onToggleHidden={toggleHidden} onStartCheck={() => setChecking(true)} />
           )}
         </section>
       </div>

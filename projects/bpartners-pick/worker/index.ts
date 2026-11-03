@@ -141,6 +141,29 @@ async function handleAdmin(req: Request, env: Env, path: string): Promise<Respon
     }
   }
 
+  // 점검 모드: 관리자가 직접 보고 고른 링크 점검 결과 저장
+  const lc = path.match(/^\/api\/admin\/products\/([\w-]+)\/link-check$/);
+  if (lc && method === 'POST') {
+    const { status, note, syncSoldout } = await body<{ status?: string; note?: string; syncSoldout?: boolean }>(req);
+    if (!['ok', 'soldout', 'dead', 'unknown'].includes(status ?? '')) return fail('점검 결과가 올바르지 않아요.');
+    const row = await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(lc[1]).first();
+    if (!row) return fail('상품을 찾을 수 없어요.', 404);
+    const stmts = [
+      env.DB.prepare('UPDATE products SET link_status = ?, link_checked_at = ?, link_note = ? WHERE id = ?').bind(
+        status!,
+        Date.now(),
+        String(note ?? '').trim().slice(0, 300),
+        lc[1],
+      ),
+    ];
+    // 원하면 손님 화면의 "품절" 표시도 같이 맞춰요 (판매중 → 품절 표시 끄기, 품절 → 켜기)
+    if (syncSoldout && (status === 'ok' || status === 'soldout'))
+      stmts.push(env.DB.prepare('UPDATE products SET soldout = ? WHERE id = ?').bind(status === 'soldout' ? 1 : 0, lc[1]));
+    await env.DB.batch(stmts);
+    const updated = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(lc[1]).first<ProductRow>();
+    return json({ product: toProduct(updated!, true) });
+  }
+
   // 순서 바꾸기: 화면에 보이는 순서대로 id 목록을 받아요
   if (path === '/api/admin/reorder' && method === 'POST') {
     const { ids } = await body<{ ids?: string[] }>(req);

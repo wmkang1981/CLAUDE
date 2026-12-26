@@ -19,6 +19,10 @@ export type Product = {
   link_status?: string;
   link_checked_at?: number | null;
   link_note?: string;
+  /** 🤖 쿠팡 API 자동 점검 결과 (관리자만): alive 링크 정상 · dead 끊김 · unknown 확인 못함 · '' 아직 안 함 */
+  auto_status?: string;
+  auto_checked_at?: number | null;
+  auto_note?: string;
   /** 관리자 화면에서 아직 저장 안 한 사진 미리보기 주소 */
   localImage?: string;
 };

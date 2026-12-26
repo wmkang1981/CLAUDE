@@ -400,7 +400,11 @@ function Dashboard({ onLoggedOut }: { onLoggedOut: () => void }) {
               notify={notify}
             />
           ) : (
-            <ProductList products={products} categories={savedCategories} onEdit={editProduct} onNew={startNew} onReorder={reorder} onToggleHidden={toggleHidden} onStartCheck={() => setChecking(true)} />
+            <ProductList products={products} categories={savedCategories} onEdit={editProduct} onNew={startNew} onReorder={reorder} onToggleHidden={toggleHidden} onStartCheck={() => setChecking(true)}
+              onReload={async () => setProducts((await adminApi.products()).products)}
+              onError={handleError}
+              onNotify={(msg) => notify(msg)}
+            />
           )}
         </section>
       </div>

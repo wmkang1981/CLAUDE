@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, type Env, type ProductRow, detectStore, ensureSchema, readCategories, readSettings, toProduct } from './db';
 import { checkPassword, clearSessionCookie, isLoggedIn, makeSessionCookie } from './auth';
 import { fetchMeta, isHttpUrl } from './meta';
+import { CooldownError, countDue, hasCoupangKeys, readAutoState, runAutoCheck } from './autocheck';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -130,7 +131,11 @@ async function handleAdmin(req: Request, env: Env, path: string): Promise<Respon
       if (old.image_id && old.image_id !== p.image_id) await deleteImage(env, old.image_id);
       // 구매 링크를 바꾸면 예전 점검 결과는 맞지 않으니 "점검 안 함"으로 되돌려요
       if (old.link !== p.link)
-        await env.DB.prepare("UPDATE products SET link_status = '', link_checked_at = NULL, link_note = '' WHERE id = ?").bind(id).run();
+        await env.DB.prepare(
+          "UPDATE products SET link_status = '', link_checked_at = NULL, link_note = '', auto_status = '', auto_checked_at = NULL, auto_note = '', link_origin = '' WHERE id = ?",
+        )
+          .bind(id)
+          .run();
       const row = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(id).first<ProductRow>();
       return json({ product: toProduct(row!, true) });
     }
@@ -162,6 +167,30 @@ async function handleAdmin(req: Request, env: Env, path: string): Promise<Respon
     await env.DB.batch(stmts);
     const updated = await env.DB.prepare('SELECT * FROM products WHERE id = ?').bind(lc[1]).first<ProductRow>();
     return json({ product: toProduct(updated!, true) });
+  }
+
+  // 🤖 쿠팡 자동 점검: 상태 보기 / 지금 점검하기
+  if (path === '/api/admin/autocheck') {
+    if (method === 'POST') {
+      if (!hasCoupangKeys(env)) return fail('쿠팡 API 키가 아직 없어요. 설명서의 "쿠팡 자동 점검 켜기"를 먼저 해주세요.', 503);
+      try {
+        await runAutoCheck(env, 'manual');
+      } catch (e) {
+        if (e instanceof CooldownError) return fail(e.message, 429);
+        throw e;
+      }
+    } else if (method !== 'GET') return fail('없는 주소예요.', 404);
+    const state = await readAutoState(env.DB);
+    const hourAgo = Date.now() - 60 * 60 * 1000;
+    return json({
+      keysSet: hasCoupangKeys(env),
+      lastRunAt: state.lastRunAt ?? null,
+      lastSummary: state.lastSummary ?? null,
+      lastError: state.lastError ?? null,
+      lastErrorAt: state.lastErrorAt ?? null,
+      callsLastHour: (state.calls ?? []).filter((t) => t > hourAgo).length,
+      due: await countDue(env.DB),
+    });
   }
 
   // 순서 바꾸기: 화면에 보이는 순서대로 id 목록을 받아요
@@ -303,5 +332,14 @@ export default {
       console.error(e);
       return fail('서버에서 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.', 500);
     }
+  },
+  // 매시간 자동 실행 (wrangler.jsonc 의 triggers.crons)
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(
+      (async () => {
+        await ensureSchema(env.DB);
+        await runAutoCheck(env, 'cron');
+      })().catch((e) => console.error('autocheck', e)),
+    );
   },
 } satisfies ExportedHandler<Env>;

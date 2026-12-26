@@ -3,6 +3,9 @@ export interface Env {
   IMAGES: KVNamespace;
   ASSETS: Fetcher;
   ADMIN_PASSWORD?: string;
+  /** 쿠팡 파트너스 Open API 열쇠 (Cloudflare 비밀값) */
+  COUPANG_ACCESS_KEY?: string;
+  COUPANG_SECRET_KEY?: string;
 }
 
 export const DEFAULT_SETTINGS = {
@@ -65,6 +68,12 @@ async function addLinkCheckColumns(db: D1Database): Promise<void> {
     ['link_status', "TEXT NOT NULL DEFAULT ''"], // ok | soldout | dead | unknown | '' (점검 안 함)
     ['link_checked_at', 'INTEGER'],
     ['link_note', "TEXT NOT NULL DEFAULT ''"],
+    // 🤖 쿠팡 API 자동 점검 결과: alive | dead | unknown | ''
+    ['auto_status', "TEXT NOT NULL DEFAULT ''"],
+    ['auto_checked_at', 'INTEGER'],
+    ['auto_note', "TEXT NOT NULL DEFAULT ''"],
+    // 짧은 링크가 가리키는 쿠팡 상품 주소 (한 번 알아내면 저장)
+    ['link_origin', "TEXT NOT NULL DEFAULT ''"],
   ].filter(([name]) => !have.has(name));
   for (const [name, type] of add) await db.prepare(`ALTER TABLE products ADD COLUMN ${name} ${type}`).run();
 }
@@ -99,6 +108,10 @@ export type ProductRow = {
   link_status?: string;
   link_checked_at?: number | null;
   link_note?: string;
+  auto_status?: string;
+  auto_checked_at?: number | null;
+  auto_note?: string;
+  link_origin?: string;
 };
 
 export function toProduct(r: ProductRow, withStats: boolean) {
@@ -121,6 +134,9 @@ export function toProduct(r: ProductRow, withStats: boolean) {
           link_status: r.link_status ?? '',
           link_checked_at: r.link_checked_at ?? null,
           link_note: r.link_note ?? '',
+          auto_status: r.auto_status ?? '',
+          auto_checked_at: r.auto_checked_at ?? null,
+          auto_note: r.auto_note ?? '',
         }
       : {}),
   };

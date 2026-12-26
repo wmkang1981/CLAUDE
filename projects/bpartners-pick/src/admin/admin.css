@@ -193,6 +193,10 @@ kbd { display: inline-block; padding: 0 6px; border: 1px solid #cbd5e1; border-b
 .lk.none { color: var(--a-muted); font-weight: 500; }
 .lk-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: #f0fdf4; border: 1px solid #bbf7d0; font-size: 13px; }
 .lk-sum.has-problem { background: #fff7ed; border-color: #fed7aa; }
+.ac-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 13px; }
+.ac-box.off { display: block; background: #f8fafc; border-color: #e2e8f0; color: var(--a-muted); }
+.ac-box.has-problem { background: #fef2f2; border-color: #fecaca; }
+.ac-err { flex-basis: 100%; color: var(--a-danger); font-size: 12px; font-weight: 600; }
 .lk-how { flex-basis: 100%; color: var(--a-muted); font-size: 12px; }
 
 /* 🔍 점검 모드 */

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   DndContext,
   KeyboardSensor,
@@ -12,6 +12,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import { CroppedImage } from '../shared/CroppedImage';
 import { STORE_LABEL, imageSrc, noteTextColor, type Category, type Product } from '../shared/types';
+import { adminApi, type AutoCheckInfo } from './api';
 
 type Props = {
   products: Product[];
@@ -21,6 +22,9 @@ type Props = {
   onReorder: (next: Product[]) => void;
   onToggleHidden: (p: Product) => void;
   onStartCheck: () => void;
+  onReload: () => Promise<void>;
+  onError: (e: unknown) => void;
+  onNotify: (msg: string) => void;
 };
 
 const LINK_STATUS: Record<string, { icon: string; label: string; cls: string }> = {
@@ -45,6 +49,84 @@ function LinkBadge({ p }: { p: Product }) {
       {p.link_checked_at ? ` · ${shortDate(p.link_checked_at)} 확인` : ''}
       {p.link_note ? ' 💬' : ''}
     </span>
+  );
+}
+
+const AUTO_STATUS: Record<string, { label: string; cls: string }> = {
+  alive: { label: '🤖 링크 정상', cls: 'ok' },
+  dead: { label: '🤖 링크 끊김!', cls: 'bad' },
+  unknown: { label: '🤖 확인 못함', cls: 'none' },
+};
+
+/** 쿠팡 API 자동 점검 결과 (쿠팡 상품만) */
+function AutoBadge({ p }: { p: Product }) {
+  const s = p.store === 'coupang' ? AUTO_STATUS[p.auto_status ?? ''] : undefined;
+  if (!s) return null;
+  return (
+    <span className={`lk ${s.cls}`} title={p.auto_note || undefined}>
+      {s.label}
+      {p.auto_checked_at ? ` · ${shortDate(p.auto_checked_at)}` : ''}
+    </span>
+  );
+}
+
+const timeText = (ms: number) =>
+  new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** 🤖 쿠팡 자동 점검 상자 */
+function AutoCheckBox({ products, onReload, onError, onNotify }: Pick<Props, 'products' | 'onReload' | 'onError' | 'onNotify'>) {
+  const [info, setInfo] = useState<AutoCheckInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(() => {
+    adminApi.autoCheckInfo().then(setInfo).catch(() => setInfo(null));
+  }, []);
+  useEffect(refresh, [refresh]);
+
+  if (!info) return null;
+  const coupang = products.filter((p) => p.store === 'coupang' && p.link);
+  const count = (s: string) => coupang.filter((p) => (p.auto_status ?? '') === s).length;
+
+  if (!info.keysSet)
+    return (
+      <div className="ac-box off">
+        <b>🤖 쿠팡 자동 점검</b> 꺼져 있어요. Cloudflare에 <b>쿠팡 파트너스 API 키</b>를 넣으면 매시간 조금씩 링크가 살아있는지 저절로 확인해요.
+        (설명서의 "🤖 쿠팡 자동 점검 켜기")
+      </div>
+    );
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      const next = await adminApi.autoCheckRun();
+      setInfo(next);
+      await onReload();
+      const s = next.lastSummary;
+      if (s) onNotify(s.error ? `⚠️ ${s.error}` : `🤖 ${s.checked}개 점검했어요 (끊김 ${s.dead}개, 남은 상품 ${s.remaining}개)`);
+    } catch (e) {
+      onError(e);
+      refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const s = info.lastSummary;
+  return (
+    <div className={`ac-box${count('dead') ? ' has-problem' : ''}`}>
+      <b>🤖 쿠팡 자동 점검</b>
+      <span>{info.lastRunAt ? `마지막 실행 ${timeText(info.lastRunAt)}` : '아직 실행 전 (매시간 정각에 저절로 시작해요)'}</span>
+      <span className="lk ok">🟢 링크 정상 {count('alive')}</span>
+      <span className="lk bad">🔴 링크 끊김 {count('dead')}</span>
+      <span className="lk none">❔ 확인 못함·아직 {count('unknown') + count('')}</span>
+      <button type="button" className="btn small" onClick={run} disabled={busy || info.due === 0} title="지금 바로 10개를 점검해요">
+        {busy ? '점검 중…' : info.due === 0 ? '✔ 오늘 점검 끝' : `▶ 지금 점검 (남은 ${info.due}개)`}
+      </button>
+      {s?.error && <span className="ac-err">⚠️ {s.error}</span>}
+      <span className="lk-how">
+        매시간 10개씩 저절로 확인해요. 🔴 끊김은 상품이 내려갔을 수 있다는 뜻이에요. <b>품절(재고 없음)은 자동으로 알 수 없어요.</b>
+      </span>
+    </div>
   );
 }
 
@@ -78,6 +160,7 @@ function Row({ p, cat, onEdit, onToggleHidden }: { p: Product; cat?: Category; o
             {!p.link && <span className="pl-flag">링크 없음</span>}
             <span>👆 클릭 {p.clicks ?? 0}</span>
             <LinkBadge p={p} />
+            <AutoBadge p={p} />
           </span>
         </span>
       </button>
@@ -111,7 +194,7 @@ function LinkSummary({ products, onStartCheck }: { products: Product[]; onStartC
   );
 }
 
-export function ProductList({ products, categories, onEdit, onNew, onReorder, onToggleHidden, onStartCheck }: Props) {
+export function ProductList({ products, categories, onEdit, onNew, onReorder, onToggleHidden, onStartCheck, onReload, onError, onNotify }: Props) {
   const [over, setOver] = useState(false);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -149,6 +232,7 @@ export function ProductList({ products, categories, onEdit, onNew, onReorder, on
         <span>눌러서 시작하거나, 상품 사진을 여기로 끌어다 놓으세요</span>
       </button>
 
+      <AutoCheckBox products={products} onReload={onReload} onError={onError} onNotify={onNotify} />
       <LinkSummary products={products} onStartCheck={onStartCheck} />
 
       <p className="pl-tip">

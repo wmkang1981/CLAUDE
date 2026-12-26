@@ -38,6 +38,7 @@ const startOfToday = () => {
 export function CheckMode({ products, onUpdated, onExit, onError }: Props) {
   const [skipToday, setSkipToday] = useState(true);
   const [syncSoldout, setSyncSoldout] = useState(true);
+  const [onlyDead, setOnlyDead] = useState(false);
   // 점검을 시작할 때의 순서를 고정해요 (중간에 결과가 바뀌어도 순서가 흔들리지 않게)
   const [queue, setQueue] = useState<string[] | null>(null);
   const [index, setIndex] = useState(0);
@@ -46,7 +47,11 @@ export function CheckMode({ products, onUpdated, onExit, onError }: Props) {
   const [done, setDone] = useState<Record<string, string>>({});
   const noteRef = useRef<HTMLInputElement>(null);
 
-  const withLink = useMemo(() => products.filter((p) => p.link), [products]);
+  const deadCount = products.filter((p) => p.link && p.auto_status === 'dead').length;
+  const withLink = useMemo(
+    () => products.filter((p) => p.link && (!onlyDead || p.auto_status === 'dead')),
+    [products, onlyDead],
+  );
   const today = startOfToday();
   const candidates = skipToday ? withLink.filter((p) => (p.link_checked_at ?? 0) < today) : withLink;
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -140,6 +145,10 @@ export function CheckMode({ products, onUpdated, onExit, onError }: Props) {
         <label className="row checks">
           <input type="checkbox" checked={skipToday} onChange={(e) => setSkipToday(e.target.checked)} />
           오늘 이미 확인한 상품은 건너뛰기
+        </label>
+        <label className="row checks">
+          <input type="checkbox" checked={onlyDead} onChange={(e) => setOnlyDead(e.target.checked)} />
+          🤖 자동 점검에서 "링크 끊김"으로 나온 상품만 보기 ({deadCount}개)
         </label>
         <label className="row checks">
           <input type="checkbox" checked={syncSoldout} onChange={(e) => setSyncSoldout(e.target.checked)} />

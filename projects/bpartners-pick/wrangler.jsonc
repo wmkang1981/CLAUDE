@@ -20,5 +20,7 @@
   ],
   // 상품 사진 저장소 (Cloudflare에 이미 만들어진 것의 번호)
   "kv_namespaces": [{ "binding": "IMAGES", "id": "26b29e28da4a430b81ca8e5133492a70" }],
+  // 🤖 쿠팡 링크 자동 점검: 매시간 정각에 조금씩(10개) 확인해요 (쿠팡 API 키를 넣었을 때만 동작)
+  "triggers": { "crons": ["0 * * * *"] },
   "observability": { "enabled": true }
 }

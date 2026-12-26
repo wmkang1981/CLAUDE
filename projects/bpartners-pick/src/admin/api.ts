@@ -28,7 +28,29 @@ export type ProductPayload = Pick<
   'num' | 'title' | 'category' | 'link' | 'image_id' | 'crop' | 'hidden' | 'soldout'
 >;
 
+export type AutoCheckInfo = {
+  keysSet: boolean;
+  lastRunAt: number | null;
+  lastSummary: {
+    at: number;
+    trigger: 'cron' | 'manual';
+    checked: number;
+    alive: number;
+    dead: number;
+    unknown: number;
+    remaining: number;
+    apiCalls: number;
+    error?: string;
+  } | null;
+  lastError: string | null;
+  lastErrorAt: number | null;
+  callsLastHour: number;
+  due: number;
+};
+
 export const adminApi = {
+  autoCheckInfo: () => api<AutoCheckInfo>('/api/admin/autocheck'),
+  autoCheckRun: () => api<AutoCheckInfo>('/api/admin/autocheck', { method: 'POST' }),
   me: () => api<{ loggedIn: boolean; passwordSet: boolean }>('/api/admin/me'),
   login: (password: string) => api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password }) }),
   logout: () => api('/api/admin/logout', { method: 'POST' }),
